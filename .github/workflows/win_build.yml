@@ -1,0 +1,78 @@
+name: Build BiliGram Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  windows:
+    name: Windows x64 build
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Get repository name.
+        shell: bash
+        run: echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
+
+      - name: Clone.
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+
+      - name: Set up MSVC dev environment.
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          sdk: 10.0.26100.0
+
+      - name: NuGet sources.
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: ThirdParty cache.
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: ${{ runner.OS }}-third-party-${{ hashFiles('**/prepare.py') }}
+          restore-keys: ${{ runner.OS }}-third-party-
+
+      - name: Libraries cache.
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.LibrariesPath }}\*
+          key: ${{ runner.OS }}-libs-${{ hashFiles('**/prepare.py') }}
+          restore-keys: ${{ runner.OS }}-libs-
+
+      - name: Prepare libraries.
+        run: call %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
+
+      - name: Configure and build (Release).
+        run: |
+          cd %TBUILD%\%REPO_NAME%\Telegram
+          call configure.bat -D CMAKE_CONFIGURATION_TYPES=Release -D TDESKTOP_API_TEST=ON -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF
+          cmake --build ..\out --config Release --parallel
+
+      - name: Package artifact.
+        run: |
+          set OUT=%TBUILD%\%REPO_NAME%\out\Release
+          mkdir artifact
+          move "%OUT%\BiliGram.exe" artifact\
+          move "%OUT%\Updater.exe" artifact\
+
+      - name: Upload artifact.
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliGram-Windows-x64
+          path: artifact\
