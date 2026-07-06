@@ -1,0 +1,22 @@
+[Desktop Entry]
+Name=BiliGram Desktop
+Comment=Desktop version of BiliGram - ToS breaking Telegram client
+TryExec=BiliGram
+Exec=env DESKTOPINTEGRATION=1 BiliGram -- %U
+Icon=com.biligram.desktop
+Terminal=false
+StartupWMClass=BiliGram
+Type=Application
+Categories=Chat;Network;InstantMessaging;Qt;
+MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;
+Keywords=tg;chat;im;messaging;messenger;sms;telegram;tdesktop;
+Actions=quit;
+DBusActivatable=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
+X-GNOME-SingleWindow=true
+
+[Desktop Action quit]
+Exec=BiliGram -quit
+Name=Quit BiliGram
+Icon=application-exit
